@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Times Blaster</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#14123B; --card:#241F5C; --card-hi:#2E2870;
+    --yellow:#FFC93C; --pink:#FF5D8F; --cyan:#3EE6D2;
+    --green:#4ADE80; --red:#FF6B6B; --ink:#FFFFFF; --ink-dim:#A9A4E0;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+  html,body{margin:0; height:100%;}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:'Baloo 2', ui-rounded, system-ui, sans-serif;
+    display:flex; flex-direction:column; align-items:center;
+    min-height:100dvh; overflow-y:auto;
+  }
+  #app{width:100%; max-width:440px; min-height:100dvh; display:flex; flex-direction:column; padding:14px;}
+
+  /* ---------- shared ---------- */
+  .btn{
+    font-family:inherit; font-weight:800; border:none; border-radius:18px;
+    cursor:pointer; color:#14123B; transition:transform .08s;
+  }
+  .btn:active{transform:scale(.94);}
+  .big-btn{
+    width:100%; padding:16px; font-size:24px; background:var(--yellow);
+    box-shadow:0 6px 0 #C79619;
+  }
+  .title{
+    font-size:44px; font-weight:800; line-height:1; text-align:center; margin:10px 0 4px;
+    color:var(--yellow); text-shadow:0 4px 0 rgba(0,0,0,.35);
+  }
+  .subtitle{text-align:center; color:var(--ink-dim); font-size:16px; margin:0 0 20px;}
+  .screen{flex:1; display:flex; flex-direction:column; justify-content:center;}
+  .hidden{display:none !important;}
+
+  /* ---------- start screen ---------- */
+  .rocket{font-size:64px; text-align:center;}
+  .dur-label{font-size:14px; color:var(--ink-dim); text-align:center; margin:18px 0 8px; letter-spacing:.08em;}
+  .dur-row{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:20px;}
+  .dur{padding:12px 0; font-size:18px; background:var(--card); color:var(--ink); box-shadow:0 4px 0 #16123F;}
+  .dur.sel{background:var(--cyan); color:#14123B; box-shadow:0 4px 0 #1E9B8B;}
+  .best{ text-align:center; color:var(--yellow); font-size:17px; margin-top:16px; min-height:22px;}
+  .soundtoggle{margin-top:10px; background:none; border:none; color:var(--ink-dim); font-family:inherit; font-size:15px; cursor:pointer;}
+
+  /* ---------- game screen ---------- */
+  #timebar-wrap{height:12px; background:var(--card); border-radius:8px; overflow:hidden; margin-bottom:10px;}
+  #timebar{height:100%; width:100%; background:var(--cyan); border-radius:8px; transition:width .5s linear;}
+  #hud{display:flex; justify-content:space-between; align-items:center; font-size:19px; font-weight:700; margin-bottom:8px;}
+  #streak{color:var(--pink);}
+  #clock{color:var(--cyan); font-variant-numeric:tabular-nums;}
+  #score{color:var(--yellow);}
+  #qcard{
+    background:var(--card); border-radius:24px; padding:26px 10px; text-align:center;
+    font-size:58px; font-weight:800; margin-bottom:14px;
+    box-shadow:0 8px 0 #16123F;
+  }
+  #qcard.pop{animation:pop .18s ease-out;}
+  @keyframes pop{0%{transform:scale(.85) rotate(-2deg);}100%{transform:scale(1) rotate(0);}}
+  #qcard .eq{color:var(--ink);}
+  #qcard .q{color:var(--yellow);}
+  #grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .opt{
+    padding:16px 0; font-size:28px; background:var(--card-hi); color:var(--ink);
+    box-shadow:0 5px 0 #16123F; border-radius:16px;
+  }
+  .opt.right{background:var(--green); color:#0B3B1E; box-shadow:0 5px 0 #1F7A44;}
+  .opt.wrong{background:var(--red); color:#5B1010; box-shadow:0 5px 0 #A33; animation:shake .3s;}
+  @keyframes shake{25%{transform:translateX(-6px);}75%{transform:translateX(6px);}}
+  #combo{
+    position:fixed; left:50%; top:34%; transform:translate(-50%,-50%);
+    font-size:40px; font-weight:800; color:var(--pink); pointer-events:none; opacity:0;
+    text-shadow:0 3px 0 rgba(0,0,0,.4);
+  }
+  #combo.show{animation:rise .7s ease-out;}
+  @keyframes rise{0%{opacity:1; top:34%;}100%{opacity:0; top:24%;}}
+  @media (prefers-reduced-motion: reduce){ *{animation:none !important; transition:none !important;} }
+
+  /* ---------- results ---------- */
+  .stat-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:18px 0;}
+  .stat{background:var(--card); border-radius:18px; padding:14px; text-align:center;}
+  .stat .n{font-size:34px; font-weight:800; color:var(--cyan);}
+  .stat .l{font-size:13px; color:var(--ink-dim);}
+  .newbest{text-align:center; font-size:22px; color:var(--yellow); font-weight:800; min-height:28px;}
+  .panel{background:var(--card); border-radius:18px; padding:14px 16px; margin-bottom:14px;}
+  .panel h3{margin:0 0 8px; font-size:15px; color:var(--pink); letter-spacing:.06em;}
+  .fact-row{margin-bottom:12px;}
+  .fact-row:last-child{margin-bottom:2px;}
+  .fact-row .fact{color:var(--yellow); font-weight:800; font-size:20px;}
+  .fact-row .why{font-size:13px; color:var(--pink); margin-left:8px; font-weight:700;}
+  .fact-row .trick{font-size:15px; color:var(--ink-dim); line-height:1.45;}
+  details.panel summary{
+    font-size:16px; font-weight:800; color:var(--cyan); cursor:pointer;
+    letter-spacing:.05em; list-style:none;
+  }
+  details.panel summary::before{content:"▸ ";}
+  details.panel[open] summary::before{content:"▾ ";}
+  details.panel summary::-webkit-details-marker{display:none;}
+  details.panel[open] summary{margin-bottom:10px;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- START -->
+  <div id="start" class="screen">
+    <div class="rocket">🚀</div>
+    <h1 class="title">Times Blaster</h1>
+    <p class="subtitle">How many can you solve, Jacob?</p>
+    <div class="dur-label">ROUND LENGTH</div>
+    <div class="dur-row">
+      <button class="btn dur" data-s="60">1 min</button>
+      <button class="btn dur sel" data-s="180">3 min</button>
+      <button class="btn dur" data-s="300">5 min</button>
+      <button class="btn dur" data-s="600">10 min</button>
+    </div>
+    <button id="go" class="btn big-btn">START! 🔥</button>
+    <div id="best" class="best"></div>
+    <button id="sound" class="soundtoggle">🔊 Sound on</button>
+  </div>
+
+  <!-- GAME -->
+  <div id="game" class="screen hidden" style="justify-content:flex-start; padding-top:6px;">
+    <div id="timebar-wrap"><div id="timebar"></div></div>
+    <div id="hud">
+      <span id="streak">🔥 0</span>
+      <span id="clock">3:00</span>
+      <span id="score">⭐ 0</span>
+    </div>
+    <div id="qcard"><span class="eq"></span> = <span class="q">?</span></div>
+    <div id="grid"></div>
+    <div id="combo"></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="end" class="screen hidden">
+    <h1 class="title" style="font-size:36px;">Time's up! 🎉</h1>
+    <div class="newbest" id="newbest"></div>
+    <div class="stat-grid">
+      <div class="stat"><div class="n" id="r-score">0</div><div class="l">POINTS</div></div>
+      <div class="stat"><div class="n" id="r-count">0</div><div class="l">CORRECT</div></div>
+      <div class="stat"><div class="n" id="r-acc">0%</div><div class="l">ACCURACY</div></div>
+      <div class="stat"><div class="n" id="r-streak">0</div><div class="l">BEST STREAK</div></div>
+    </div>
+    <div id="practice" class="panel hidden"><h3>PRACTICE THESE ⭐</h3><div id="practice-list"></div></div>
+    <details id="tricky" class="panel hidden"><summary>📌 MY TRICKIEST ONES (all time)</summary><div id="tricky-list"></div></details>
+    <button id="again" class="btn big-btn">PLAY AGAIN 🚀</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  /* ---------- safe persistent storage ---------- */
+  const mem = {};
+  const store = {
+    async get(k){ try{ if(window.storage){ const r = await window.storage.get(k); return r ? JSON.parse(r.value) : null; } }catch(e){} return mem[k] ?? null; },
+    async set(k,v){ mem[k]=v; try{ if(window.storage) await window.storage.set(k, JSON.stringify(v)); }catch(e){} }
+  };
+
+  /* ---------- state ---------- */
+  let duration = 180, timeLeft = 0, timerId = null;
+  let score = 0, streak = 0, bestStreak = 0, correct = 0, attempts = 0;
+  let cur = null, qStart = 0, locked = false;
+  let stats = {};            // key "a-b" (a<=b): {wrong, seen, slow}
+  let missedThisRound = {};
+  let highScores = {};       // per duration
+  let soundOn = true;
+  let roundTimes = [];       // {k,a,b,ans,ms} for every correct answer this round
+
+  /* ---------- multiplication tricks ---------- */
+  const SPECIFIC_TRICKS = {
+    "6-7":"Just memorize this one: 6 × 7 = 42. Say it like a rhyme: \"six times seven is forty-two!\"",
+    "6-8":"It rhymes! \"Six times eight is forty-eight.\" Or double 6 three times: 6 → 12 → 24 → 48.",
+    "7-8":"5, 6, 7, 8! Count up: 56 = 7 × 8. The answer sits right in front of the question.",
+    "7-9":"Use the 9-trick: 10 × 7 = 70, take away 7 → 63. Check: 6 + 3 = 9 ✓",
+    "8-9":"Use the 9-trick: 10 × 8 = 80, take away 8 → 72. Check: 7 + 2 = 9 ✓",
+    "6-9":"Use the 9-trick: 10 × 6 = 60, take away 6 → 54. Check: 5 + 4 = 9 ✓",
+    "7-7":"7 × 7 = 49. A square number — picture a 7-by-7 grid. \"Seven sevens are forty-nine!\"",
+    "8-8":"\"Eight times eight fell on the floor, picked it up — it's sixty-four!\"",
+    "9-9":"9-trick: 10 × 9 = 90, take away 9 → 81. Check: 8 + 1 = 9 ✓",
+    "6-6":"6 × 6 = 36. It rhymes: \"six times six is thirty-six!\"",
+    "3-7":"3 × 7 = 21. Think: 7 + 7 = 14, then one more 7 → 21.",
+    "4-7":"Double 7 twice: 7 → 14 → 28.",
+    "4-8":"Double 8 twice: 8 → 16 → 32.",
+    "3-8":"8 + 8 = 16, then one more 8 → 24.",
+    "4-6":"Double 6 twice: 6 → 12 → 24.",
+    "4-9":"9-trick: 40 − 4 = 36. Or double 9 twice: 9 → 18 → 36."
+  };
+  function trickFor(a,b){
+    const lo = Math.min(a,b), hi = Math.max(a,b);
+    const specific = SPECIFIC_TRICKS[lo+"-"+hi];
+    if(specific) return specific;
+    if(hi===9||lo===9){ const n=(hi===9?lo:hi); return "9-trick: do ×10 and take one away. 9 × "+n+" = "+(n*10)+" − "+n+" = "+(n*9)+". The digits always add up to 9!"; }
+    if(hi===8||lo===8){ const n=(hi===8?lo:hi); return "8 means double 3 times: "+n+" → "+(n*2)+" → "+(n*4)+" → "+(n*8)+"."; }
+    if(hi===5||lo===5){ const n=(hi===5?lo:hi); return "×5 is half of ×10: "+n+" × 10 = "+(n*10)+", half of that is "+(n*5)+"."; }
+    if(hi===4||lo===4){ const n=(hi===4?lo:hi); return "×4 means double twice: "+n+" → "+(n*2)+" → "+(n*4)+"."; }
+    if(hi===6||lo===6){ const n=(hi===6?lo:hi); if(n%2===0) return "6 × an even number ends in that number: 6 × "+n+" = "+(n*6)+" — see the "+n+" at the end? And it starts with half of "+n+"!"; }
+    if(hi===3||lo===3){ const n=(hi===3?lo:hi); return "×3 means double, then add one more: "+n+" + "+n+" = "+(n*2)+", plus "+n+" → "+(n*3)+"."; }
+    if(hi===2||lo===2){ const n=(hi===2?lo:hi); return "×2 is just doubling: "+n+" + "+n+" = "+(n*2)+"."; }
+    return "Flip it if that's easier: "+lo+" × "+hi+" is the same as "+hi+" × "+lo+".";
+  }
+  function parityHint(a,b){
+    return (a%2===1 && b%2===1)
+      ? "Odd × odd → the answer is ODD."
+      : "One number is even → the answer is EVEN. Skip the odd buttons!";
+  }
+
+  /* ---------- audio ---------- */
+  let ac = null;
+  function beep(freq, dur, type, gain){
+    if(!soundOn) return;
+    try{
+      ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type||"sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(gain||.15, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur);
+      o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime + dur);
+    }catch(e){}
+  }
+  const dingRight = ()=>{ beep(880,.09,"sine"); setTimeout(()=>beep(1320,.12,"sine"),70); };
+  const buzzWrong = ()=>beep(160,.25,"square",.08);
+
+  /* ---------- question engine ---------- */
+  const key = (a,b)=> Math.min(a,b)+"-"+Math.max(a,b);
+
+  function pickQuestion(){
+    const pool = [];
+    for(let a=2;a<=9;a++) for(let b=a;b<=9;b++){
+      const s = stats[key(a,b)] || {wrong:0, slow:0};
+      // base difficulty: bigger tables are harder; 6-9 get extra love
+      let w = 1 + (a-2) + (b-2) + ((a>=6&&b>=6)?4:0);
+      w += s.wrong*8 + s.slow*3;                 // adaptive boost
+      if(cur && key(a,b)===cur.k) w = 0.01;      // avoid immediate repeat
+      pool.push({a,b,w});
+    }
+    let total = pool.reduce((s,p)=>s+p.w,0), r = Math.random()*total;
+    let pick = pool[0];
+    for(const p of pool){ r -= p.w; if(r<=0){ pick = p; break; } }
+    const flip = Math.random()<.5;
+    return { a: flip?pick.b:pick.a, b: flip?pick.a:pick.b, k:key(pick.a,pick.b), ans:pick.a*pick.b };
+  }
+
+  function makeOptions(q){
+    const opts = new Set([q.ans]);
+    const cands = [];
+    // classic near-miss mistakes
+    cands.push((q.a+1)*q.b, (q.a-1)*q.b, q.a*(q.b+1), q.a*(q.b-1),
+               q.ans+q.a, q.ans-q.a, q.ans+q.b, q.ans-q.b, q.ans+10, q.ans-10);
+    // random other products from the 2-9 tables
+    for(let i=0;i<40;i++){
+      cands.push((2+Math.floor(Math.random()*8))*(2+Math.floor(Math.random()*8)));
+    }
+    for(const c of cands){ if(opts.size>=10) break; if(c>0 && c!==q.ans) opts.add(c); }
+    return [...opts].sort((x,y)=>x-y);
+  }
+
+  /* ---------- dom ---------- */
+  const $ = id=>document.getElementById(id);
+  const screens = {start:$("start"), game:$("game"), end:$("end")};
+  function show(name){ for(const s in screens) screens[s].classList.toggle("hidden", s!==name); }
+
+  function renderQuestion(){
+    cur = pickQuestion(); locked = false; qStart = Date.now();
+    const card = $("qcard");
+    card.querySelector(".eq").textContent = cur.a+" × "+cur.b;
+    card.querySelector(".q").textContent = "?";
+    card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop");
+    const grid = $("grid"); grid.innerHTML = "";
+    makeOptions(cur).forEach(v=>{
+      const b = document.createElement("button");
+      b.className = "btn opt"; b.textContent = v;
+      b.onclick = ()=>answer(b, v);
+      grid.appendChild(b);
+    });
+  }
+
+  function answer(btn, v){
+    if(locked) return;
+    attempts++;
+    const ms = Date.now()-qStart;
+    const s = stats[cur.k] || {wrong:0, seen:0, slow:0};
+    s.seen++;
+    if(v===cur.ans){
+      correct++; streak++; bestStreak = Math.max(bestStreak, streak);
+      const bonus = Math.min(streak,10);
+      score += 10 + bonus;
+      if(ms<3000 && s.slow>0) s.slow--;      // getting faster: ease off
+      if(ms>=5000) s.slow++;
+      roundTimes.push({k:cur.k, a:cur.a, b:cur.b, ans:cur.ans, ms:ms});
+      btn.classList.add("right");
+      dingRight();
+      if(streak>0 && streak%5===0){
+        const c = $("combo"); c.textContent = "🔥 "+streak+" IN A ROW!";
+        c.classList.remove("show"); void c.offsetWidth; c.classList.add("show");
+      }
+      updateHud();
+      locked = true;
+      setTimeout(renderQuestion, 220);
+    } else {
+      streak = 0; s.wrong++;
+      missedThisRound[cur.k] = cur;
+      btn.classList.add("wrong");
+      buzzWrong();
+      // reveal the right one, then move on
+      [...$("grid").children].forEach(b=>{ if(+b.textContent===cur.ans) b.classList.add("right"); });
+      $("qcard").querySelector(".q").textContent = cur.ans;
+      updateHud();
+      locked = true;
+      setTimeout(renderQuestion, 1400);
+    }
+    stats[cur.k] = s;
+  }
+
+  function factRow(q, why){
+    const lo = Math.min(q.a,q.b), hi = Math.max(q.a,q.b);
+    return '<div class="fact-row">'
+      + '<span class="fact">'+lo+' × '+hi+' = '+q.ans+'</span>'
+      + (why? '<span class="why">'+why+'</span>' : '')
+      + '<div class="trick">💡 '+trickFor(lo,hi)+'<br>🎯 '+parityHint(lo,hi)+'</div>'
+      + '</div>';
+  }
+
+  function updateHud(){
+    $("streak").textContent = "🔥 "+streak;
+    $("score").textContent = "⭐ "+score;
+  }
+  function fmt(t){ return Math.floor(t/60)+":"+String(t%60).padStart(2,"0"); }
+
+  /* ---------- round flow ---------- */
+  function startRound(){
+    score=0; streak=0; bestStreak=0; correct=0; attempts=0; missedThisRound={}; roundTimes=[];
+    timeLeft = duration;
+    $("clock").textContent = fmt(timeLeft);
+    $("timebar").style.width = "100%";
+    updateHud(); show("game"); renderQuestion();
+    clearInterval(timerId);
+    timerId = setInterval(()=>{
+      timeLeft--;
+      $("clock").textContent = fmt(Math.max(timeLeft,0));
+      $("timebar").style.width = (timeLeft/duration*100)+"%";
+      if(timeLeft<=10 && timeLeft>0) beep(660,.06,"sine",.06);
+      if(timeLeft<=0){ clearInterval(timerId); endRound(); }
+    }, 1000);
+  }
+
+  async function endRound(){
+    show("end");
+    $("r-score").textContent = score;
+    $("r-count").textContent = correct;
+    $("r-acc").textContent = attempts? Math.round(correct/attempts*100)+"%" : "0%";
+    $("r-streak").textContent = bestStreak;
+    const prev = highScores[duration]||0;
+    if(score>prev && attempts>0){
+      highScores[duration] = score;
+      $("newbest").textContent = "🏆 NEW HIGH SCORE!";
+      beep(523,.15); setTimeout(()=>beep(659,.15),150); setTimeout(()=>beep(784,.3),300);
+    } else {
+      $("newbest").textContent = prev? "High score: "+prev : "";
+    }
+    // practice list: missed facts first, then the slowest correct answers
+    const rows = [];
+    const usedKeys = new Set();
+    for(const q of Object.values(missedThisRound)){
+      rows.push({q:q, why:"❌ got it wrong"});
+      usedKeys.add(q.k);
+    }
+    roundTimes
+      .filter(t=>t.ms>=4000 && !usedKeys.has(t.k))
+      .sort((x,y)=>y.ms-x.ms)
+      .slice(0,3)
+      .forEach(t=>{ rows.push({q:t, why:"⏱ took "+(t.ms/1000).toFixed(1)+"s"}); usedKeys.add(t.k); });
+    $("practice").classList.toggle("hidden", rows.length===0);
+    $("practice-list").innerHTML = rows.map(r=>factRow(r.q, r.why)).join("");
+
+    // all-time trickiest facts (kept between sessions)
+    const tricky = [];
+    for(const k in stats){
+      const s = stats[k], t = (s.wrong||0)*3 + (s.slow||0);
+      if(t>0){
+        const [a,b] = k.split("-").map(Number);
+        tricky.push({q:{a:a,b:b,ans:a*b}, t:t});
+      }
+    }
+    tricky.sort((x,y)=>y.t-x.t);
+    const top = tricky.slice(0,7);
+    $("tricky").classList.toggle("hidden", top.length===0);
+    $("tricky-list").innerHTML = top.map(x=>factRow(x.q,"")).join("");
+
+    await store.set("tb-stats", stats);
+    await store.set("tb-high", highScores);
+    refreshBestLabel();
+  }
+
+  function refreshBestLabel(){
+    const h = highScores[duration];
+    $("best").textContent = h? "🏆 Best ("+fmt(duration)+" round): "+h : "";
+  }
+
+  /* ---------- wiring ---------- */
+  document.querySelectorAll(".dur").forEach(b=>{
+    b.onclick = ()=>{
+      document.querySelectorAll(".dur").forEach(x=>x.classList.remove("sel"));
+      b.classList.add("sel");
+      duration = +b.dataset.s;
+      refreshBestLabel();
+    };
+  });
+  $("go").onclick = startRound;
+  $("again").onclick = startRound;
+  $("sound").onclick = ()=>{
+    soundOn = !soundOn;
+    $("sound").textContent = soundOn? "🔊 Sound on" : "🔇 Sound off";
+  };
+
+  (async function init(){
+    stats = (await store.get("tb-stats")) || {};
+    highScores = (await store.get("tb-high")) || {};
+    refreshBestLabel();
+  })();
+})();
+</script>
+</body>
+</html>
